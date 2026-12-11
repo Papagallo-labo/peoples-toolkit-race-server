@@ -1,0 +1,18 @@
+{
+  "name": "peoples-toolkit-race-server",
+  "version": "1.0.0",
+  "description": "Free race server for the People's Toolkit Online sketch. Written with AI and inputs by Pappagallo Labo.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "Pappagallo Labo",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

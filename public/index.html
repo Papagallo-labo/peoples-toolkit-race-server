@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>People's Toolkit Online Race</title>
+<style>
+:root{--bg:#0e1116;--card:#171c24;--line:#2a323e;--txt:#e8edf3;--mut:#8b96a5;--acc:#3ddc97}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;padding:14px;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:19px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px}
+input,button{font:inherit;color:var(--txt);background:#0f141b;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input{flex:1;text-transform:uppercase}
+button{cursor:pointer;background:var(--acc);color:#04130c;border-color:var(--acc);font-weight:600}
+#stat{font-size:20px;font-weight:600;margin-bottom:10px}
+.n{display:flex;justify-content:space-between;margin-top:10px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .1s linear}
+small{color:var(--mut);display:block}
+.tree{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;background:#05070a;border:1px solid var(--line);border-radius:10px}
+.tree i{display:block;border-radius:50%;background:#1d242e}
+.tree .s{width:12px;height:12px}
+.tree .a,.tree .g{width:28px;height:28px}
+.tree .s.on{background:#dfe6ee;box-shadow:0 0 8px #dfe6ee}
+.tree .a.on{background:#ffb020;box-shadow:0 0 14px #ffb020}
+.tree .g.on{background:#3ddc97;box-shadow:0 0 14px #3ddc97}
+</style></head><body>
+<h1>People's Toolkit Online Race</h1>
+<div class="card">
+  <div class="row"><input id="room" placeholder="Room code" maxlength="8"><button id="go">Watch</button></div>
+  <small style="margin-top:8px">Racers join from their own People's Toolkit Online page. Anyone can watch here with the same room code.</small>
+</div>
+<div class="card">
+  <div id="stat">Enter a room code to watch.</div>
+  <div style="display:flex;gap:14px"><div id="tree"></div><div id="list" style="flex:1"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nn=x=>Number(x)||0;
+let ws=null,want=false;
+function watch(){
+  const room=$('room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  $('room').value=room;
+  if(!room)return;
+  location.hash=room;want=true;
+  if(ws){ws.onclose=null;ws.close()}
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen=()=>{ws.send(JSON.stringify({t:'join',room,spec:true,name:'viewer'}));$('stat').textContent='Connected. Waiting for racers...'};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(err){return}if(m.t==='state')draw(m);if(m.t==='err'){want=false;$('stat').textContent=String(m.msg||'Error')}};
+  ws.onclose=ev=>{if(want&&ev.code<4000){$('stat').textContent='Reconnecting (a free server can take about a minute to wake)...';setTimeout(watch,5000)}};
+}
+function treeHTML(ph,step){
+  const o=x=>x?' on':'',c=ph==='count';
+  return '<div class="tree"><i class="s'+o(c)+'"></i><i class="s'+o(c)+'"></i>'+
+    [1,2,3].map(k=>'<i class="a'+o(c&&step>=k)+'"></i>').join('')+
+    '<i class="g'+o(ph==='running')+'"></i></div>';
+}
+function draw(m){
+  const t=m.phase==='count'?(m.step?'Get ready...':'Stage your car'):m.phase==='running'?'GO!':m.phase==='done'?(m.winner?'Winner: '+esc(m.winner):'No winner'):'Lobby';
+  $('stat').innerHTML=t+' - '+nn(m.target)+' m - room '+esc(m.room);
+  $('tree').innerHTML=treeHTML(m.phase,nn(m.step));
+  $('list').innerHTML=m.players.map((p,i)=>{
+    const r=p.foul?'<b style="color:#ff5c5c">RED LIGHT</b>':'<b>'+(nn(p.fin)?nn(p.fin).toFixed(2)+' s':nn(p.d).toFixed(1)+' m')+'</b>';
+    const s=nn(p.fin)?'<small>RT '+nn(p.rt).toFixed(2)+' | ET '+nn(p.et).toFixed(2)+' | '+(nn(p.v)*3.6).toFixed(1)+' km/h</small>':'';
+    return `<div class="n"><span>${i+1}. ${esc(p.name)}</span>${r}</div><div class="bar"><i style="width:${Math.min(100,nn(p.d)/(nn(m.target)||1)*100)}%"></i></div>${s}`;
+  }).join('')||'<small>No racers yet.</small>';
+}
+$('go').onclick=watch;
+$('room').onkeydown=e=>{if(e.key==='Enter')watch()};
+if(location.hash.length>1){$('room').value=decodeURIComponent(location.hash.slice(1));watch()}
+</script></body></html>
