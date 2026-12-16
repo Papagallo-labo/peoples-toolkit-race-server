@@ -1,10 +1,10 @@
 # People's Toolkit Race Server
 
-A tiny free server for the **People's Toolkit Online** sketch. Friends anywhere in the world join the same room code, race their own machines, and see one live leaderboard. Anyone can also watch from a web page.
+A tiny free server for the **People's Toolkit Online** sketch. Friends anywhere in the world join the same room code, stage their cars, race their own machines, and see one live leaderboard and time slips. Anyone can also watch from a web page.
 
 Written with AI and inputs by **Pappagallo Labo**. Free for anyone to use, copy, modify and share under the MIT licence.
 
-Each board only sends its **distance and speed**. The server runs the light tree and works out reaction time (RT), elapsed time (ET) and the winner. Nothing is saved: rooms live in memory and disappear when empty.
+The server runs staging, the Christmas tree (sportsman or pro), the dial-your-own handicap start and the winner. Each board times its own run from its white-line pulses (reaction time, 60 ft, 1/8, 1/4, elapsed time, trap speed) and sends its time slip when it finishes. Nothing is saved: rooms live in memory and disappear when empty.
 
 ## Files
 
@@ -21,9 +21,11 @@ Each board only sends its **distance and speed**. The server runs the light tree
 - Limits: 200 rooms, 8 racers and 30 viewers per room, 400 connections in total, 10 per address.
 - Messages are text only, 512 bytes at most, and rate limited. Floods are disconnected.
 - A connection that never joins a room is closed. Dead connections are swept out every 30 seconds.
-- Only distance and speed are accepted. Impossible jumps are ignored.
-- Rolling more than 0.1 m during the light countdown is a **red light** and you are out of that run.
-- Someone who joins mid-race sits that race out.
+- Only staging state, distance, speed, dial-in time and a time slip are accepted. Impossible jumps and impossible times (faster than 40 m/s) are ignored.
+- Leaving the stage line before your own green is a **red light** and you lose that run.
+- A racer who is not staged within 60 seconds sits that run out. Someone who joins mid-run sits that run out.
+- **Dial your own:** the slower dial gets the tree first. Running quicker than your dial is a breakout. The winner is the first across the line without a breakout; if everyone broke out, the smallest breakout wins. Red light always loses.
+- Times come from each racer's own board, so this is for fun and not tamper-proof.
 - Watch-only viewers can never start a race or send data.
 
 ## Run it on your own computer
@@ -61,7 +63,7 @@ Open `http://localhost:10000` to see the watch page.
 5. In the sketch, set `RACE_HOST` to that address with no `https://` and no trailing slash, then upload the sketch again.
 6. Optional: in the service **Settings**, set **Health Check Path** to `/health`.
 
-Updating later: change a file on GitHub and press **Commit**. Render redeploys by itself.
+Updating later: change a file on GitHub and press **Commit**. Render redeploys by itself. When you upgrade from version 1 to 2 of this server, replace `server.js` **and** `public/index.html` together, because the sketch and the server must be the same version.
 
 ### Free tier behaviour
 

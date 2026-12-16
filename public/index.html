@@ -12,17 +12,17 @@ input,button{font:inherit;color:var(--txt);background:#0f141b;border:1px solid v
 input{flex:1;text-transform:uppercase}
 button{cursor:pointer;background:var(--acc);color:#04130c;border-color:var(--acc);font-weight:600}
 #stat{font-size:20px;font-weight:600;margin-bottom:10px}
-.n{display:flex;justify-content:space-between;margin-top:10px}
+.n{display:flex;justify-content:space-between;margin-top:12px}
 .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .1s linear}
 small{color:var(--mut);display:block}
-.tree{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;background:#05070a;border:1px solid var(--line);border-radius:10px}
-.tree i{display:block;border-radius:50%;background:#1d242e}
-.tree .s{width:12px;height:12px}
-.tree .a,.tree .g{width:28px;height:28px}
-.tree .s.on{background:#dfe6ee;box-shadow:0 0 8px #dfe6ee}
-.tree .a.on{background:#ffb020;box-shadow:0 0 14px #ffb020}
-.tree .g.on{background:#3ddc97;box-shadow:0 0 14px #3ddc97}
+.lt{display:inline-flex;gap:3px;align-items:center;margin-left:8px;vertical-align:middle}
+.lt i{display:block;width:9px;height:9px;border-radius:50%;background:#1d242e;border:1px solid #2a323e}
+.lt .s.on{background:#dfe6ee}
+.lt .a.on{background:#ffb020}
+.lt .g.on{background:#3ddc97}
+.lt .r.on{background:#ff5c5c}
+.lt .g,.lt .r{width:11px;height:11px}
 </style></head><body>
 <h1>People's Toolkit Online Race</h1>
 <div class="card">
@@ -31,12 +31,13 @@ small{color:var(--mut);display:block}
 </div>
 <div class="card">
   <div id="stat">Enter a room code to watch.</div>
-  <div style="display:flex;gap:14px"><div id="tree"></div><div id="list" style="flex:1"></div></div>
+  <div id="list"></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=x=>String(x).replace(/[&<>\x22\x27]/g,c=>'&#'+c.charCodeAt(0)+';');
 const nn=x=>Number(x)||0;
+const MPH=32*2.23694;                  // model speed (m/s) x 32 = scale speed, then to mph
 let ws=null,want=false;
 function watch(){
   const room=$('room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
@@ -49,20 +50,45 @@ function watch(){
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(err){return}if(m.t==='state')draw(m);if(m.t==='err'){want=false;$('stat').textContent=String(m.msg||'Error')}};
   ws.onclose=ev=>{if(want&&ev.code<4000){$('stat').textContent='Reconnecting (a free server can take about a minute to wake)...';setTimeout(watch,5000)}};
 }
-function treeHTML(ph,step){
-  const o=x=>x?' on':'',c=ph==='count';
-  return '<div class="tree"><i class="s'+o(c)+'"></i><i class="s'+o(c)+'"></i>'+
-    [1,2,3].map(k=>'<i class="a'+o(c&&step>=k)+'"></i>').join('')+
-    '<i class="g'+o(ph==='running')+'"></i></div>';
+function tgName(t){
+  const near=(a,b)=>Math.abs(a-b)<0.03;
+  if(near(t,0.57))return '60 ft';
+  if(near(t,6.29))return '1/8 mile';
+  if(near(t,12.57))return '1/4 mile';
+  return t+' m';
+}
+function lights(p){
+  const o=x=>x?' on':'';
+  return '<span class="lt"><i class="s'+o(p.st>=1)+'"></i><i class="s'+o(p.st>=2)+'"></i>'+
+    [1,2,3].map(k=>'<i class="a'+o(p.stp>=k&&p.stp<4)+'"></i>').join('')+
+    '<i class="g'+o(p.stp===4)+'"></i><i class="r'+o(p.foul)+'"></i></span>';
 }
 function draw(m){
-  const t=m.phase==='count'?(m.step?'Get ready...':'Stage your car'):m.phase==='running'?'GO!':m.phase==='done'?(m.winner?'Winner: '+esc(m.winner):'No winner'):'Lobby';
-  $('stat').innerHTML=t+' - '+nn(m.target)+' m - room '+esc(m.room);
-  $('tree').innerHTML=treeHTML(m.phase,nn(m.step));
+  const racing=m.phase==='stage'||m.phase==='count'||m.phase==='running';
+  const t={stage:'Staging: roll to the stage line',count:'Get ready...',running:'GO!',
+    done:m.winner?'Winner: '+esc(m.winner):'No winner',lobby:'Lobby'}[m.phase]||'';
+  const kind=(m.mode==='dial'?'Dial your own':'Heads up')+(m.tree==='pro'?' - pro tree':' - sportsman tree');
+  $('stat').innerHTML=t+' - '+tgName(nn(m.target))+' - room '+esc(m.room)+'<small>'+kind+'</small>';
+  const tg=nn(m.target)||1;
   $('list').innerHTML=m.players.map((p,i)=>{
-    const r=p.foul?'<b style="color:#ff5c5c">RED LIGHT</b>':'<b>'+(nn(p.fin)?nn(p.fin).toFixed(2)+' s':nn(p.d).toFixed(1)+' m')+'</b>';
-    const s=nn(p.fin)?'<small>RT '+nn(p.rt).toFixed(2)+' | ET '+nn(p.et).toFixed(2)+' | '+(nn(p.v)*3.6).toFixed(1)+' km/h</small>':'';
-    return `<div class="n"><span>${i+1}. ${esc(p.name)}</span>${r}</div><div class="bar"><i style="width:${Math.min(100,nn(p.d)/(nn(m.target)||1)*100)}%"></i></div>${s}`;
+    let r='';
+    if(p.foul)r='<b style="color:#ff5c5c">RED LIGHT</b>';
+    else if(p.bo)r='<b style="color:#ffb020">BREAKOUT</b>';
+    else if(nn(p.et))r='<b>'+nn(p.et).toFixed(3)+' s</b>';
+    else if(m.phase==='stage')r='<b>'+(p.st>=2?'Staged':p.st===1?'Pre-stage':'Rolling in')+'</b>';
+    else r='<b>'+nn(p.d).toFixed(1)+' m</b>';
+    let s='';
+    if(nn(p.et)){
+      const mk=p.mk||[0,0,0],part=[];
+      part.push('RT '+nn(p.rt).toFixed(3));
+      if(nn(mk[0]))part.push("60' "+nn(mk[0]).toFixed(3));
+      if(nn(mk[1]))part.push('1/8 '+nn(mk[1]).toFixed(3));
+      if(nn(mk[2]))part.push('1/4 '+nn(mk[2]).toFixed(3));
+      part.push((nn(p.vf)*3.6).toFixed(1)+' km/h ('+(nn(p.vf)*MPH).toFixed(0)+' scale mph)');
+      if(nn(p.dial))part.push('dial '+nn(p.dial).toFixed(3)+' ('+(nn(p.et)-nn(p.dial)>=0?'+':'')+(nn(p.et)-nn(p.dial)).toFixed(3)+')');
+      s='<small>'+part.join(' | ')+'</small>';
+    }else if(nn(p.dial)&&!racing){s='<small>dial '+nn(p.dial).toFixed(3)+' s</small>'}
+    return `<div class="n"><span>${i+1}. ${esc(p.name)}${lights(p)}</span>${r}</div><div class="bar"><i style="width:${Math.min(100,nn(p.d)/tg*100)}%"></i></div>${s}`;
   }).join('')||'<small>No racers yet.</small>';
 }
 $('go').onclick=watch;

@@ -1,6 +1,6 @@
 {
   "name": "peoples-toolkit-race-server",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Free race server for the People's Toolkit Online sketch. Written with AI and inputs by Pappagallo Labo.",
   "main": "server.js",
   "scripts": {
